@@ -72,6 +72,63 @@
     return { r, c };
   }
 
+  // Random corner/extra walls can, in combination with the board edge or the
+  // center vault, seal a cell off on all four sides so it can never be slid
+  // into. Flood-fill from an open cell and knock down a wall to reconnect
+  // any pocket that got cut off, so every non-blocked cell stays reachable.
+  function ensureConnectivity() {
+    const totalOpen = SIZE * SIZE - blocked.size;
+    let start = null;
+    for (let r = 0; r < SIZE && !start; r++) {
+      for (let c = 0; c < SIZE && !start; c++) {
+        if (!isBlocked(r, c)) start = { r, c };
+      }
+    }
+    if (!start) return;
+
+    function reachableSet() {
+      const seen = new Set([key(start.r, start.c)]);
+      const queue = [start];
+      while (queue.length) {
+        const cur = queue.shift();
+        for (const dn of Object.keys(DIRS)) {
+          const d = DIRS[dn];
+          if (walls[cur.r][cur.c] & d.bit) continue;
+          const nr = cur.r + d.dr, nc = cur.c + d.dc;
+          if (!inBounds(nr, nc) || isBlocked(nr, nc)) continue;
+          const k = key(nr, nc);
+          if (seen.has(k)) continue;
+          seen.add(k);
+          queue.push({ r: nr, c: nc });
+        }
+      }
+      return seen;
+    }
+
+    let reached = reachableSet();
+    let guard = 0;
+    while (reached.size < totalOpen && guard < 1000) {
+      guard++;
+      let connectedOne = false;
+      for (let r = 0; r < SIZE && !connectedOne; r++) {
+        for (let c = 0; c < SIZE && !connectedOne; c++) {
+          if (isBlocked(r, c) || !reached.has(key(r, c))) continue;
+          for (const dn of Object.keys(DIRS)) {
+            const d = DIRS[dn];
+            const nr = r + d.dr, nc = c + d.dc;
+            if (!inBounds(nr, nc) || isBlocked(nr, nc)) continue;
+            if (reached.has(key(nr, nc))) continue;
+            walls[r][c] &= ~d.bit;
+            walls[nr][nc] &= ~d.opp;
+            connectedOne = true;
+            break;
+          }
+        }
+      }
+      reached = reachableSet();
+    }
+  }
+
   // ---------- board generation ----------
   function generateBoard() {
     walls = Array.from({ length: SIZE }, () => new Array(SIZE).fill(0));
@@ -109,6 +166,8 @@
       addWallBetween(r, c, dirName);
     }
 
+    ensureConnectivity();
+
     robots = colorNames.map((color) => {
       const cell = randomFreeCell(used);
       used.add(key(cell.r, cell.c));
@@ -126,6 +185,7 @@
     moveCount = 0;
     selectedRobot = null;
     solved = false;
+    setupMode = false;
     hideWinOverlay();
     updateUI();
     render();
@@ -156,7 +216,7 @@
   }
 
   function tryMove(dirName) {
-    if (!selectedRobot || solved) return;
+    if (setupMode || !selectedRobot || solved) return;
     const dest = computeSlide(selectedRobot.row, selectedRobot.col, dirName, selectedRobot);
     if (dest.row === selectedRobot.row && dest.col === selectedRobot.col) return;
     moveHistory.push({
@@ -171,12 +231,54 @@
     render();
   }
 
+  function robotWinsOnTarget(robot) {
+    if (activeTarget.color !== "wild" && activeTarget.color !== robot.color) return false;
+    return robot.row === activeTarget.row && robot.col === activeTarget.col;
+  }
+
   function checkWin() {
-    if (activeTarget.color !== "wild" && activeTarget.color !== selectedRobot.color) return;
-    if (selectedRobot.row === activeTarget.row && selectedRobot.col === activeTarget.col) {
+    if (robotWinsOnTarget(selectedRobot)) {
       solved = true;
       showWinOverlay();
     }
+  }
+
+  // ---------- robot setup mode ----------
+  // Lets the player pick up any robot and place it on any free cell before a
+  // round starts, instead of always starting from a random position.
+  let setupMode = false;
+
+  function enterSetupMode() {
+    setupMode = true;
+    selectedRobot = null;
+    hideWinOverlay();
+    updateUI();
+    render();
+  }
+
+  function placeRobotAt(robot, r, c) {
+    if (isBlocked(r, c) || robotAt(r, c, robot)) return;
+    robot.row = r;
+    robot.col = c;
+    render();
+  }
+
+  function finishSetupMode() {
+    setupMode = false;
+    roundStartPositions = robots.map((r) => ({ ...r }));
+    moveHistory = [];
+    moveCount = 0;
+    solved = false;
+    selectedRobot = null;
+    for (const r of robots) {
+      if (robotWinsOnTarget(r)) {
+        solved = true;
+        showWinOverlay();
+        break;
+      }
+    }
+    updateUI();
+    render();
   }
 
   function undo() {
@@ -412,6 +514,11 @@
   const winMoves = document.getElementById("winMoves");
   const btnUndo = document.getElementById("btnUndo");
   const btnReset = document.getElementById("btnReset");
+  const btnNewTarget = document.getElementById("btnNewTarget");
+  const btnSetup = document.getElementById("btnSetup");
+  const btnDoneSetup = document.getElementById("btnDoneSetup");
+  const setupBanner = document.getElementById("setupBanner");
+  const dpadButtons = document.querySelectorAll(".dbtn");
 
   function colorLabel(color) {
     if (color === "wild") return "ANY";
@@ -425,8 +532,13 @@
         ? "Move <b>ANY</b> robot to the rainbow target"
         : `Move the <b style="color:${COLORS[activeTarget.color]}">${colorWord}</b> robot to the target`;
     moveCounter.textContent = `Moves: ${moveCount}`;
-    btnUndo.disabled = moveHistory.length === 0;
-    btnReset.disabled = moveHistory.length === 0;
+    btnUndo.disabled = setupMode || moveHistory.length === 0;
+    btnReset.disabled = setupMode || moveHistory.length === 0;
+    btnNewTarget.disabled = setupMode;
+    btnSetup.classList.toggle("hidden", setupMode);
+    btnDoneSetup.classList.toggle("hidden", !setupMode);
+    setupBanner.classList.toggle("hidden", !setupMode);
+    dpadButtons.forEach((b) => (b.disabled = setupMode));
   }
 
   function showWinOverlay() {
@@ -453,6 +565,17 @@
     const cell = cellFromEvent(evt);
     if (!cell) return;
     const clicked = robotAt(cell.row, cell.col, null);
+
+    if (setupMode) {
+      if (clicked) {
+        selectedRobot = clicked;
+        render();
+      } else if (selectedRobot) {
+        placeRobotAt(selectedRobot, cell.row, cell.col);
+      }
+      return;
+    }
+
     if (clicked) {
       selectedRobot = clicked;
       render();
@@ -491,6 +614,8 @@
   document.getElementById("btnUndo").addEventListener("click", undo);
   document.getElementById("btnReset").addEventListener("click", resetRound);
   document.getElementById("btnNext").addEventListener("click", nextTarget);
+  btnSetup.addEventListener("click", enterSetupMode);
+  btnDoneSetup.addEventListener("click", finishSetupMode);
 
   generateBoard();
 })();

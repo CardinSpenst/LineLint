@@ -13,10 +13,16 @@
       <div class="toolbar">
         <button id="btnNewBoard" title="Generate a brand new board">New Board</button>
         <button id="btnNewTarget" title="Skip to the next target">New Target</button>
+        <button id="btnSetup" title="Place the robots yourself before the round starts">Place Robots</button>
+        <button id="btnDoneSetup" class="hidden" title="Lock in these robot positions">Done Placing</button>
         <button id="btnUndo" title="Undo last move (Z)">Undo</button>
         <button id="btnReset" title="Reset robots to start of round (R)">Reset Round</button>
       </div>
     </header>
+
+    <div id="setupBanner" class="setup-banner hidden">
+      Setup mode: click a robot, then click any empty cell to place it there. Click <b>Done Placing</b> when ready.
+    </div>
 
     <div class="target-panel">
       <canvas id="targetPreview" width="64" height="64"></canvas>

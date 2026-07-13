@@ -69,6 +69,17 @@ button:hover:not(:disabled) { background: #2c3543; }
 button:active:not(:disabled) { transform: translateY(1px); }
 button:disabled { opacity: 0.4; cursor: not-allowed; }
 
+.hidden { display: none !important; }
+
+.setup-banner {
+  background: #2a2410;
+  border: 1px solid #5a4d1e;
+  color: #f0d98a;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 0.85rem;
+}
+
 .target-panel {
   display: flex;
   align-items: center;
@@ -114,8 +125,6 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
   align-items: center;
   justify-content: center;
 }
-
-.win-overlay.hidden { display: none; }
 
 .win-card {
   background: var(--panel);
