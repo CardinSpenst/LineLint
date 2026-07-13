@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ricochet Robots</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <h1>Ricochet Robots</h1>
+      <div class="toolbar">
+        <button id="btnNewBoard" title="Generate a brand new board">New Board</button>
+        <button id="btnNewTarget" title="Skip to the next target">New Target</button>
+        <button id="btnUndo" title="Undo last move (Z)">Undo</button>
+        <button id="btnReset" title="Reset robots to start of round (R)">Reset Round</button>
+      </div>
+    </header>
+
+    <div class="target-panel">
+      <canvas id="targetPreview" width="64" height="64"></canvas>
+      <div class="target-text">
+        <div id="targetLabel">Move the <b>RED</b> robot to the target</div>
+        <div id="moveCounter">Moves: 0</div>
+      </div>
+    </div>
+
+    <div class="board-wrap">
+      <canvas id="board" width="800" height="800"></canvas>
+      <div id="winOverlay" class="win-overlay hidden">
+        <div class="win-card">
+          <div class="win-title">🎉 Solved!</div>
+          <div id="winMoves" class="win-moves">in 0 moves</div>
+          <button id="btnNext">Next Target →</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="dpad-row">
+      <div class="dpad">
+        <button class="dbtn dup" data-dir="up" aria-label="Move up">▲</button>
+        <button class="dbtn dleft" data-dir="left" aria-label="Move left">◀</button>
+        <button class="dbtn dright" data-dir="right" aria-label="Move right">▶</button>
+        <button class="dbtn ddown" data-dir="down" aria-label="Move down">▼</button>
+      </div>
+      <p class="hint">
+        Click a robot to select it, then click anywhere in its row or column to slide it there
+        &mdash; or use the arrow keys / D-pad. Robots slide until they hit a wall, the center vault,
+        or another robot. Land the matching colored robot on the glowing target
+        (any robot for the rainbow target) in as few moves as possible.
+        <br><span class="kbd">Z</span> undo &middot; <span class="kbd">R</span> reset round
+      </p>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
